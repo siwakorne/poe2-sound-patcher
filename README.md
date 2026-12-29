@@ -15,13 +15,20 @@ Put your own drop sounds into NeverSink's Path of Exile 2 loot filter, and keep 
 ## ใช้งานครั้งแรก
 
 1. เลือก **NeverSink** ในหัวข้อ "ใช้อะไรเป็นหลัก" (หรือเลือกไฟล์ `.filter` ของคุณ ถ้ามีอยู่แล้ว)
-2. เลือกความเข้ม 0–6
+2. เลือกความเข้ม 0–6 และเลือกว่าจะเอาไฟล์จาก **ตัวที่ follow ในเกม** หรือ **GitHub** (ดูด้านล่าง)
 3. ค้นไอเทม เช่น `divine orb` แล้วกด **แยก … เป็นแถวของตัวเอง**
 4. เลือกหรืออัปโหลดเสียง (`.mp3` / `.wav` ไม่เกิน 5 MB)
 5. กด **บันทึกและ Patch**
 6. ในเกม ไปที่ Options แล้วเลือก filter ชื่อ `NeverSink-Patched`
 
 ปิดหน้าต่างแล้วโปรแกรมยังทำงานต่อที่ไอคอนข้างนาฬิกา คลิกขวาที่ไอคอนเพื่อ Sync หรือปิดโปรแกรม
+
+## Follow หรือ GitHub
+
+สีของไอเทมขึ้นกับ tier และสองแหล่งนี้จัด tier ไม่เท่ากัน
+
+- **ตัวที่ follow ในเกม:** ปรับ tier ตามราคาตลาดบ่อยกว่า โปรแกรมอ่านไฟล์ที่เกมโหลดมาเก็บไว้ใน `OnlineFilters` ต้อง follow [NeverSink บนเว็บ PoE](https://www.pathofexile.com/account/view-profile/NeverSink-3349/item-filters) แล้วเปิดเกมหนึ่งครั้ง
+- **GitHub:** ไม่ต้อง follow อะไร แต่อัปเดตช้ากว่า
 
 ## ถอนการติดตั้ง
 
@@ -36,6 +43,7 @@ The interface is in Thai.
 **What it does**
 
 - Downloads the current NeverSink filter for the strictness you pick (0–6) and writes `NeverSink-Patched.filter` to your Path of Exile 2 folder, with a `.bak` of the previous one.
+- Can use the NeverSink filter you follow in game instead of the GitHub one. The followed one is re-tiered to match the market more often, so item colors can differ between the two.
 - Adds your own sounds, sizes and colors, per item. You can start from NeverSink alone or bring an existing filter.
 - Uses only sound files that exist, so a missing file never silences a drop.
 - Auto-Sync: when NeverSink updates, every 6 hours, daily, or when the game starts.
@@ -44,7 +52,7 @@ The interface is in Thai.
 
 **Uninstall:** quit from the tray icon, then delete the exe and `%LOCALAPPDATA%\PoE2SoundPatcher`. Optionally delete `NeverSink-Patched.filter`, its `.bak` and `POE2_Sounds` from `Documents\My Games\Path of Exile 2`.
 
-**Changes to your system:** it writes only to those two folders. It installs no service, does not start with Windows and does not touch the game's program files or memory.
+**Changes to your system:** it writes only to those two folders and only reads the game's `OnlineFilters` folder. It installs no service, does not start with Windows and does not touch the game's program files or memory.
 
 ## Privacy
 

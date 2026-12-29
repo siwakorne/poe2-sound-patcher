@@ -78,5 +78,26 @@ class CoreTest(unittest.TestCase):
     def test_bad_style_values_are_dropped(self):
         self.assertEqual(core.clean_styles({"k": {"size": 99, "text": "red", "sound": 'POE2_Sounds/a"\nHide.wav'}}), {})
 
+class FollowedTest(unittest.TestCase):
+    HEAD = "# NeverSink's Indepth Loot Filter - for Path of Exile 2\n# VERSION:  1.0.3b.2026.363.17\n# TYPE:     6-UBER-PLUS-STRICT\n"
+
+    def test_finds_neversink_among_online_filters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "OnlineFilters")
+            folder.mkdir()
+            self.assertEqual(core.followed(Path(tmp)), {})
+            (folder / "abc").write_text("#name:My NeverSink\n" + self.HEAD + NEVERSINK, "utf-8")
+            (folder / "xyz").write_text("#name:Someone else\nShow\n", "utf-8")
+            found = core.followed(Path(tmp))
+            self.assertEqual(list(found), [6])
+            self.assertEqual((found[6]["name"], found[6]["day"]), ("My NeverSink (6-UBER-PLUS-STRICT)", "29/12/2026"))
+            self.assertIn("Divine Orb", core.load(found[6]))
+
+    def test_style_stays_on_its_tier_when_items_move(self):
+        newer = NEVERSINK.replace(' "Orb of Annulment"', ' "Perfect Exalted Orb"')
+        old_key, new_key = core.list_styles(NEVERSINK)[0]["key"], core.list_styles(newer)[0]["key"]
+        styles, marks = core.rekey({old_key: {"size": 40}}, {}, NEVERSINK)
+        self.assertEqual(core.rekey(styles, marks, newer)[0], {new_key: {"size": 40}})
+
 if __name__ == "__main__":
     unittest.main()

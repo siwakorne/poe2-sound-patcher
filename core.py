@@ -1,5 +1,5 @@
 """Parser, 3-tier sound map, conflict cleaner, .bak backup"""
-import json, os, re, shutil, urllib.request
+import datetime, hashlib, json, os, re, shutil, urllib.request
 from pathlib import Path
 
 API = "https://api.github.com/repos/NeverSinkDev/NeverSink-Filter-for-PoE2/contents"
@@ -30,6 +30,33 @@ def repo_files():
         if m and f["type"] == "file":
             found[int(m[1])] = {"name": f["name"], "url": f["download_url"], "sha": f["sha"]}
     return found
+
+def followed(dest):
+    """filter ของ NeverSink ที่ follow ไว้ ซึ่งเกมโหลดมาเก็บใน OnlineFilters (ชื่อไฟล์เป็นรหัส จึงดูจากเนื้อหา)"""
+    found, folder = {}, dest / "OnlineFilters"
+    for p in (folder.iterdir() if folder.is_dir() else []):
+        try:
+            data, mtime = p.read_bytes(), p.stat().st_mtime
+        except OSError:
+            continue
+        head = data[:6000].decode("utf-8-sig", errors="replace")
+        kind = re.search(r"^#\s*TYPE:\s*((\d)-[A-Z-]+)", head, re.M)
+        if "NeverSink's Indepth Loot Filter" not in head or not kind or int(kind[2]) >= len(NAMES):
+            continue
+        title = re.search(r"^#name:\s*(.+?)\s*$", head, re.M)
+        version = re.search(r"^#\s*VERSION:\s*(\S+)", head, re.M)
+        version, day = version[1] if version else "", ""
+        m = re.search(r"\.(20\d\d)\.(\d{1,3})\.\d+$", version)  # เลขท้ายคือ ปี.วันที่เท่าไรของปี.ชั่วโมง
+        if m:
+            day = (datetime.date(int(m[1]), 1, 1) + datetime.timedelta(int(m[2]) - 1)).strftime("%d/%m/%Y")
+        n = int(kind[2])
+        if n not in found or mtime > found[n]["mtime"]:
+            found[n] = {"name": f"{title[1] if title else 'NeverSink'} ({kind[1]})", "path": str(p), "version": version,
+                        "day": day, "mtime": mtime, "sha": hashlib.sha1(data).hexdigest()}
+    return found
+
+def load(f):
+    return Path(f["path"]).read_text("utf-8-sig", errors="replace") if "path" in f else fetch(f["url"])
 
 def parse(text):
     preamble, blocks = [], []
@@ -243,6 +270,27 @@ def apply_styles(text, styles):
             b = [b[0]] + add + [l for l in b[1:] if not (l.split() and l.split()[0] in drop)]
         out += b
     return "\n".join(out) + "\n"
+
+def anchors(text):
+    """จำว่าแต่ละบล็อกเป็น tier ไหน เพราะ NeverSink ย้ายไอเทมข้าม tier บ่อย ทำให้คีย์ของบล็อกเปลี่ยน"""
+    found = {}
+    for b in parse(text)[1]:
+        tag, key = keys(b)[1], style_key(b)
+        if tag and key and not any(l.strip() == "Continue" for l in b):
+            rest = [c for c in key.split("|") if not c.startswith("BaseType")]
+            found["|".join([*tag, *rest])] = key  # บล็อกที่แยกออกมาอยู่ก่อนบล็อกเดิม ตัวหลังสุดจึงเป็นบล็อกเดิม
+    return found
+
+def rekey(styles, marks, text):
+    """ย้ายค่าที่ตั้งไว้ไปยังบล็อก tier เดิมเมื่อรายชื่อในบล็อกเปลี่ยน คืนค่า (styles, marks) ใหม่"""
+    now = anchors(text)
+    have = {style_key(b) for b in parse(text)[1]}
+    out = {k: s for k, s in styles.items() if k in have}
+    for k, s in styles.items():
+        if k not in have:
+            out.setdefault(now.get(marks.get(k), k), s)
+    where = {key: mark for mark, key in now.items()}
+    return out, {k: where.get(k) or marks.get(k) for k in out if where.get(k) or marks.get(k)}
 
 def base_names(block):
     for i, l in enumerate(block):

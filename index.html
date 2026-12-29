@@ -45,6 +45,7 @@ details{font-size:14px}summary{cursor:pointer;color:var(--ash);padding:4px 0}sum
 /* เลือก base */
 .bases{display:grid;gap:8px;border:0;padding:0;margin:0}
 .base{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--seam);border-radius:2px;line-height:1.45}
+.source{margin-top:14px}.source .base{grid-template-columns:1fr}
 .base:hover{border-color:var(--edge)}.base:has(:checked){border-color:var(--bronze);background:var(--slab)}
 .base:has(:focus-visible){outline:2px solid var(--patina);outline-offset:2px}
 .base b{font-weight:600;display:block}.base .mine{fill:var(--bronze)}.base .ns{fill:var(--edge)}
@@ -121,7 +122,11 @@ dialog::backdrop{background:#0b0e0fc4}dialog p{overflow-wrap:anywhere}dialog div
   <code id="old" class="path"></code><p id="loop" class="path missing" hidden>ไฟล์นี้คือผลลัพธ์ที่โปรแกรมเขียนเอง ถ้าใช้ต่อ เสียงบางส่วนจะหายถาวร ให้เลือกไฟล์ต้นฉบับของคุณแทน</p><button id="pick">เลือกไฟล์ .filter เก่า</button> <button id="clear" class="plain" hidden>เลิกใช้ไฟล์นี้</button>
   <div id="audio"></div></section>
  <section><h2><label for="strict">ความเข้มของ NeverSink</label></h2>
-  <select id="strict"></select><code id="repo" class="quiet">กำลังดึงรายชื่อจาก GitHub…</code></section>
+  <select id="strict"></select><code id="repo" class="quiet">กำลังดึงรายชื่อ…</code>
+  <div class="bases source" role="radiogroup" aria-label="เอาไฟล์ NeverSink จากไหน">
+   <label class="base"><span><input class="off-screen" type="radio" name="source" value="follow"><b>ตัวที่ follow ในเกม</b><span class="quiet" id="followed">tier และสีปรับตามราคาตลาด</span></span></label>
+   <label class="base"><span><input class="off-screen" type="radio" name="source" value="github"><b>GitHub</b><span class="quiet">ไม่ต้อง follow อะไร แต่ tier อัปเดตช้ากว่า</span></span></label>
+  </div></section>
  <section><h2 id="baseTitle">ใช้อะไรเป็นหลัก</h2>
   <div class="bases" role="radiogroup" aria-labelledby="baseTitle">
    <label class="base"><svg viewBox="0 0 44 40" aria-hidden="true"><path class="mine" d="M0 0h44v11H0z"/><path class="ns" d="M0 14h44v26H0z"/></svg>
@@ -158,12 +163,17 @@ function ask(text,yes){$('askText').textContent=text;$('askYes').textContent=yes
  return new Promise(ok=>d.addEventListener('close',()=>ok(d.returnValue=='yes'),{once:true}))}
 $('askYes').onclick=()=>$('ask').close('yes');$('askNo').onclick=()=>$('ask').close('');
 
-function file(){const f=R[$('strict').value];if(!f){$('repo').textContent='ยังไม่พบชื่อไฟล์จริง';return}
+const day=f=>f.day?' รุ่น '+f.day:'';
+async function files(){try{R=await call('repo');file()}catch(e){R={};$('repo').textContent='ดึงรายชื่อไม่ได้: '+e.message}
+ try{const f=Object.entries(await call('followed'));$('followed').textContent=f.length?'tier และสีปรับตามราคาตลาด พบระดับ '+f.map(([n,x])=>n+(x.day?` (${x.day})`:'')).join(', '):'ยังไม่พบในเครื่องนี้ ต้อง follow บนเว็บ PoE แล้วเปิดเกมหนึ่งครั้ง'}catch{}}
+function file(){const f=R[$('strict').value],own=S.source=='follow';[...$('strict').options].forEach((o,i)=>o.text=i+' : '+S.names[i]+(own&&!R[i]?' (ยังไม่ได้ follow)':''));
+ if(!f){$('repo').textContent=own?'ยังไม่ได้ follow ระดับนี้':'ยังไม่พบชื่อไฟล์จริง';return}if(own){$('repo').textContent=f.name+day(f);return}
  const want=S.names[$('strict').value].toUpperCase();$('repo').textContent=f.name+(f.name.includes('-'+want+'.')?'':' (ชื่อไม่ตรงกับตัวเลือก)')}
 async function load(){S=await call('state');$('old').textContent=S.old_filter||(S.base=='neversink'?'ไม่ได้ใช้ไฟล์เก่า ใช้ NeverSink ล้วน':'ยังไม่ได้เลือก');$('clear').hidden=!S.old_filter;$('loop').hidden=!/(^|[\\/])NeverSink-Patched\.filter$/i.test(S.old_filter);$('dest').textContent=S.dest;$('interval').value=S.interval;
  document.querySelectorAll('[name=base]').forEach(r=>r.checked=r.value==S.base);
  $('auto').setAttribute('aria-checked',!!S.auto_on);$('last').textContent=(S.auto_on?'เปิดอยู่ ':'ปิดอยู่ ')+S.last_message;
- if(!$('strict').length){S.names.forEach((n,i)=>$('strict').add(new Option(i+' : '+n,i)));$('strict').value=S.strictness}}
+ if(!$('strict').length){S.names.forEach((n,i)=>$('strict').add(new Option(i+' : '+n,i)))}
+ $('strict').value=S.strictness;document.querySelectorAll('[name=source]').forEach(r=>r.checked=r.value==S.source)}
 
 async function audio(){const box=$('audio'),open=box.querySelector('details')?.open;box.replaceChildren();if(!S.old_filter)return;const a=await call('audio');
  if(!a.length){box.append(el('p','ไฟล์นี้ไม่มี CustomAlertSound','quiet'));return}
@@ -186,6 +196,7 @@ async function act(fn){const b=document.querySelectorAll('button,select,input'),
  let done;try{const m=await fn();await load();done=()=>say(m||'',m?'ok':'')}catch(e){done=()=>fail(e)}
  document.body.classList.remove('busy');b.forEach(e=>e.disabled=false);done();if(was?.isConnected&&document.activeElement==document.body)was.focus({preventScroll:true})}
 const wrote=r=>r.message+' (โหลด filter ใหม่ในเกมด้วย)';
+document.querySelectorAll('[name=source]').forEach(r=>r.onchange=()=>act(async()=>{try{await call('config',{source:r.value})}finally{await load()}await files();if(S.base=='neversink')await loadItems();$('report').replaceChildren();return r.value=='follow'?'ใช้ตัวที่ follow แล้ว กด Patch เพื่อเขียนไฟล์':'ใช้ GitHub แล้ว กด Patch เพื่อเขียนไฟล์'}));
 $('strict').onchange=()=>act(async()=>{await call('config',{strictness:+$('strict').value});file();if(S.base=='neversink')await loadItems();$('report').replaceChildren()});
 $('pick').onclick=()=>act(async()=>{await call('pick');await load();await audio();await loadItems();$('report').replaceChildren()});
 $('clear').onclick=()=>act(async()=>{await call('clear');await load();await audio();await loadItems();$('report').replaceChildren()});
@@ -296,7 +307,7 @@ $('bulk').onclick=()=>{if(!shown.length)return;const f=shown[0],s={};for(const k
  shown.forEach(x=>styles[x.key]={...styles[x.key],...s});list();say(`ใช้แบบของ ${title(f)} กับ ${shown.length} แถวแล้ว ยังไม่บันทึก`)};
 $('save').onclick=()=>act(async()=>{await call('styles',styles);const r=await call('patch');show(r,true);await loadItems();return wrote(r)});
 const poll=setInterval(()=>load().catch(()=>{}),30000);
-act(async()=>{await load();await audio();await loadItems()}).then(async()=>{try{R=await call('repo');file()}catch(e){$('repo').textContent='ดึงรายชื่อไม่ได้: '+e.message}});
+act(async()=>{await load();await audio();await loadItems()}).then(files);
 </script>
 <!-- ฟอนต์ฝังในไฟล์ ใช้ได้แบบออฟไลน์: Trirong และ Alegreya Sans SC (SIL Open Font License 1.1) -->
 <style>
