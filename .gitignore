@@ -1,0 +1,14 @@
+# local settings: contain paths on your computer
+config.json
+.running
+# generated
+__pycache__/
+build/
+dist/
+*.exe
+*.bak
+*.filter
+# sounds usually belong to someone else
+POE2_Sounds/
+*.mp3
+*.wav

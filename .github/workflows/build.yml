@@ -1,0 +1,65 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Test
+        run: python -X utf8 -m unittest discover -s tests -v
+
+      - name: Build exe
+        shell: bash
+        run: |
+          python -m pip install -r requirements-build.txt
+          if [ "$GITHUB_REF_TYPE" = tag ]; then python -X utf8 build.py "$GITHUB_REF_NAME"; else python -X utf8 build.py; fi
+
+      - name: Start the exe and open its page
+        shell: pwsh
+        run: |
+          Start-Process dist\PoE2SoundPatcher.exe -ArgumentList '--background'
+          foreach ($i in 1..30) {
+            Start-Sleep 1
+            try { $r = Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing; break } catch {}
+          }
+          Stop-Process -Name PoE2SoundPatcher -Force -ErrorAction SilentlyContinue
+          if (-not $r -or $r.StatusCode -ne 200) { throw 'The exe did not start' }
+
+      - name: Checksum
+        shell: bash
+        run: cd dist && sha256sum PoE2SoundPatcher.exe > PoE2SoundPatcher.exe.sha256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PoE2SoundPatcher
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: PoE2SoundPatcher
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
